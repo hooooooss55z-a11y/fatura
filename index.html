@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAXES Proforma Generator</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#171052">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   /* Layout: toolbar on top (screen only), one A4-style sheet below. Brand colours follow the MAXES catalog: deep indigo and yellow. */
   :root {
@@ -1066,6 +1070,9 @@
     newInvoice();
   }
   window.addEventListener('load', function () { autosizeAll(); });
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
 })();
 </script>
 </body>
