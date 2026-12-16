@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAXES Proforma Generator</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  /* Layout: toolbar on top (screen only), one A4-style sheet below. Brand colours follow the MAXES catalog: deep indigo and yellow. */
+  :root {
+    --indigo: #241a7a;
+    --indigo-d: #171052;
+    --yellow: #ffc928;
+    --ink: #1b1a2e;
+    --muted: #6b6a80;
+    --line: #dcdbe8;
+    --field: #f4f3fb;
+    --paper: #ffffff;
+    --bg: #e9e7f3;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    padding-block: 0 40px;
+  }
+  .bar {
+    position: sticky; top: 0; z-index: 5; background: var(--indigo-d); color: #fff;
+    padding: 10px 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  }
+  .bar .hint { font-size: 12px; opacity: .8; flex: 1 1 260px; }
+  button {
+    font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer;
+  }
+  .primary { background: var(--yellow); color: var(--indigo-d); }
+  .ghost { background: rgba(255,255,255,.14); color: #fff; }
+  button:hover { filter: brightness(1.08); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; }
+
+  .sheet {
+    background: var(--paper); max-width: 860px; margin: 20px auto 0; padding: 36px 40px 28px;
+    box-shadow: 0 4px 24px rgba(23,16,82,.15);
+  }
+  input, select, textarea {
+    font: inherit; color: var(--ink); width: 100%; background: var(--field);
+    border: 1px solid transparent; border-radius: 5px; padding: 5px 7px;
+  }
+  textarea { resize: none; overflow: hidden; display: block; }
+  input:hover, select:hover, textarea:hover { border-color: var(--line); }
+
+  .doc-head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; border-bottom: 4px solid var(--yellow); padding-bottom: 16px; }
+  .brand .mark { font-size: 34px; font-weight: 800; letter-spacing: .06em; color: var(--indigo); line-height: 1; }
+  .brand .tag { font-weight: 700; color: var(--indigo); margin-top: 4px; }
+  .brand .tag b { background: var(--yellow); padding: 0 5px; border-radius: 3px; color: var(--indigo-d); }
+  .brand .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .title { text-align: right; min-width: 250px; }
+  .title h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: .04em; color: var(--indigo-d); }
+  .meta { display: grid; grid-template-columns: auto 150px; gap: 5px 10px; align-items: center; justify-content: end; font-size: 13px; }
+  .meta label { color: var(--muted); text-align: right; }
+  .meta .valid { font-weight: 700; color: var(--indigo-d); text-align: left; padding: 5px 7px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; }
+  .box h2, .sec h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .seller p { margin: 0; font-size: 13px; }
+  .seller .nm { font-weight: 800; font-size: 15px; color: var(--indigo-d); }
+  .stack { display: grid; gap: 5px; }
+
+  .terms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; margin-top: 18px; padding: 12px; background: #faf9ff; border: 1px solid var(--line); border-radius: 8px; }
+  .terms label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px; }
+
+  .tablewrap { margin-top: 18px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  th { background: var(--indigo); color: #fff; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 6px; text-align: left; }
+  th.r, td.r { text-align: right; }
+  td { border-bottom: 1px solid var(--line); padding: 4px 3px; vertical-align: middle; }
+  td input, td select { background: transparent; }
+  td.amt { text-align: right; font-weight: 700; padding-right: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .x { background: transparent; color: var(--muted); padding: 2px 8px; font-size: 18px; }
+  .x:hover { color: #b3261e; }
+  .addrow { margin-top: 8px; background: var(--field); color: var(--indigo); }
+
+  .totals { margin: 14px 0 0 auto; width: 320px; max-width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; font-variant-numeric: tabular-nums; }
+  .totals .v { text-align: right; font-weight: 700; }
+  .totals .grand { font-size: 17px; color: var(--indigo-d); border-top: 2px solid var(--indigo); padding-top: 8px; }
+  .totals input { text-align: right; width: 110px; justify-self: end; }
+  .totals .dep { display: flex; align-items: center; gap: 6px; }
+  .totals .dep input { width: 52px; }
+
+  .sched { margin-top: 14px; padding: 10px 12px; border-left: 4px solid var(--yellow); background: #faf9ff; font-size: 13px; }
+  .sched b { color: var(--indigo-d); }
+  .sec { margin-top: 16px; }
+  .sig { display: flex; justify-content: space-between; gap: 24px; margin-top: 34px; font-size: 12px; color: var(--muted); }
+  .sig div { border-top: 1px solid var(--ink); padding-top: 4px; width: 230px; }
+  .foot { margin-top: 22px; padding-top: 10px; border-top: 4px solid var(--indigo); text-align: center; font-size: 12px; color: var(--muted); }
+  .foot b { color: var(--indigo-d); }
+
+  @media (max-width: 640px) {
+    .sheet { padding: 22px 16px; margin-top: 12px; }
+    .two { grid-template-columns: 1fr; }
+    .terms { grid-template-columns: 1fr 1fr; }
+    .title { text-align: left; }
+    .meta { justify-content: start; }
+    .meta label { text-align: left; }
+  }
+
+  @page { size: A4; margin: 12mm; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .noprint, .x { display: none !important; }
+    .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+    input, select, textarea { background: transparent !important; border: 0 !important; padding: 0 2px; appearance: none; -webkit-appearance: none; }
+    ::placeholder { color: transparent !important; }
+    .tablewrap { overflow: visible; }
+    table { min-width: 0; }
+    th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .brand .tag b, .sched, .terms, .doc-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .is-empty { display: none !important; }
+    tr, .sched, .totals, .sig { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bar noprint">
+  <button class="primary" id="btnPrint" type="button">Print / Save as PDF</button>
+  <button class="ghost" id="btnNew" type="button">New proforma</button>
+  <span class="hint">In the print window choose “Save as PDF” as the printer, and untick “Headers and footers”. The first row is an example: change or delete it.</span>
+</div>
+
+<main class="sheet" id="sheet">
+  <header class="doc-head">
+    <div class="brand">
+      <div class="mark">MAXES</div>
+      <div class="tag">More <b>Than Clean</b></div>
+      <div class="sub">Integrated Cleaning &amp; Personal Care Solutions · Made in Egypt</div>
+    </div>
+    <div class="title">
+      <h1>PROFORMA INVOICE</h1>
+      <div class="meta">
+        <label for="no">No.</label><input id="no" autocomplete="off">
+        <label for="date">Date of issue</label><input id="date" type="date">
+        <label for="days">Valid for (days)</label><input id="days" class="num" inputmode="numeric" autocomplete="off">
+        <label>Valid until</label><div class="valid" id="valid"></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="two">
+    <div class="box seller">
+      <h2>Seller</h2>
+      <p class="nm">MAXES EG</p>
+      <p>Industrial Zone, 15th of May City, Egypt</p>
+      <p>WhatsApp / phone: +20 115 152 5152</p>
+      <p>Alternative: +20 111 317 6421</p>
+      <p>info@maxes-eg.com · egmaxes@gmail.com</p>
+      <p>www.maxes-eg.com</p>
+    </div>
+    <div class="box">
+      <h2>Buyer</h2>
+      <div class="stack">
+        <input id="bCompany" placeholder="Company name" autocomplete="off">
+        <input id="bContact" placeholder="Contact person" autocomplete="off">
+        <input id="bCountry" placeholder="City, country" autocomplete="off">
+        <input id="bReach" placeholder="Email / WhatsApp" autocomplete="off">
+      </div>
+    </div>
+  </section>
+
+  <section class="terms">
+    <div><label for="incoterm">Price basis</label>
+      <select id="incoterm"><option>FOB Alexandria</option><option>CIF</option><option>CFR</option><option>EXW Factory</option></select></div>
+    <div><label for="port">Destination port</label><input id="port" placeholder="e.g. Jeddah" autocomplete="off"></div>
+    <div><label for="lead">Lead time</label><input id="lead" autocomplete="off"></div>
+    <div><label for="cur">Currency</label>
+      <select id="cur"><option>USD</option><option>EUR</option><option>SAR</option><option>EGP</option></select></div>
+  </section>
+
+  <div class="tablewrap">
+    <table id="items">
+      <thead><tr>
+        <th style="width:29%">Description</th><th style="width:22%">Packing</th>
+        <th class="r" style="width:9%">Qty</th><th style="width:10%">Unit</th>
+        <th class="r" style="width:13%">Unit price (<span class="curlbl">USD</span>)</th>
+        <th class="r" style="width:14%">Amount (<span class="curlbl">USD</span>)</th><th class="noprint" style="width:3%"></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <button class="addrow noprint" id="btnAdd" type="button">+ Add item</button>
+
+  <div class="totals">
+    <div>Subtotal</div><div class="v" id="sub">0.00</div>
+    <label for="extra">Freight / other charges</label><input id="extra" class="num" inputmode="decimal" placeholder="0.00" autocomplete="off">
+    <div class="grand"><b>TOTAL</b> (<span class="curlbl">USD</span>)</div><div class="v grand" id="total">0.00</div>
+  </div>
+
+  <div class="sched">
+    <div class="dep"><b>Payment terms:</b> <span id="terms"></span></div>
+    <div style="margin-top:6px">Advance payment (<span id="depPct"></span>%): <b id="depAmt">0.00</b> &nbsp;·&nbsp; Balance before shipment: <b id="balAmt">0.00</b>
+      <span class="noprint"> &nbsp;·&nbsp; Advance % <input id="dep" class="num" style="width:52px;display:inline-block" inputmode="numeric" autocomplete="off"></span></div>
+    <div style="margin-top:6px">This proforma is valid for <b id="vDays"></b> days from the date of issue (until <b id="vUntil"></b>).</div>
+  </div>
+
+  <section class="sec" id="notesWrap">
+    <h2>Notes</h2>
+    <textarea id="notes" rows="2" placeholder="Notes for the buyer"></textarea>
+  </section>
+
+  <section class="sec" id="bankWrap">
+    <h2>Bank details</h2>
+    <textarea id="bank" rows="3" placeholder="Beneficiary, bank, account number / IBAN, SWIFT (leave empty to hide this section)"></textarea>
+  </section>
+
+  <div class="sig"><div>Buyer: signature &amp; stamp</div><div>MAXES EG: signature &amp; stamp</div></div>
+
+  <footer class="foot"><b>MAXES — More Than Clean</b> · Industrial Zone, 15th of May City, Egypt · www.maxes-eg.com</footer>
+</main>
+
+<datalist id="products">
+  <option value="Washing powder – Grade A"></option>
+  <option value="Washing powder – Grade B"></option>
+  <option value="Washing powder – Grade C"></option>
+  <option value="Liquid detergent"></option>
+  <option value="Dishwashing liquid"></option>
+  <option value="Fabric softener"></option>
+  <option value="Hand soap"></option>
+  <option value="Shower gel"></option>
+</datalist>
+
+<script>
+(function () {
+  var KEY = "maxes-proforma-v1", CNT = "maxes-proforma-counter";
+  var $ = function (id) { return document.getElementById(id); };
+  var FIELDS = ["no","date","days","bCompany","bContact","bCountry","bReach","incoterm","port","lead","cur","extra","dep","notes","bank"];
+  var rowsEl = $("rows");
+
+  function num(v) { var n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) ? n : 0; }
+  function money(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function today() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function nice(iso) {
+    var p = iso.split("-"); if (p.length !== 3) return "";
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  }
+  function addDays(iso, n) {
+    var p = iso.split("-"); if (p.length !== 3) return "";
+    var d = new Date(+p[0], +p[1] - 1, +p[2] + n);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function getCounter(bump) {
+    var c = 0;
+    try { c = parseInt(localStorage.getItem(CNT) || "0", 10) || 0; if (bump) { c += 1; localStorage.setItem(CNT, String(c)); } } catch (e) { c = bump ? 1 : 0; }
+    return c;
+  }
+  function newNumber() {
+    var c = getCounter(true), d = today().replace(/-/g, "");
+    return "PI-" + d + "-" + (c < 10 ? "00" : c < 100 ? "0" : "") + c;
+  }
+
+  function addRow(r) {
+    r = r || {};
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input class="desc" list="products" placeholder="Product" autocomplete="off"></td>' +
+      '<td><input class="pack" placeholder="e.g. 25 kg bag" autocomplete="off"></td>' +
+      '<td><input class="qty num" inputmode="decimal" autocomplete="off"></td>' +
+      '<td><select class="unit"><option>MT</option><option>carton</option><option>container</option><option>pcs</option></select></td>' +
+      '<td><input class="price num" inputmode="decimal" autocomplete="off"></td>' +
+      '<td class="amt">0.00</td>' +
+      '<td class="noprint"><button class="x" type="button" title="Remove row" aria-label="Remove row">×</button></td>';
+    tr.querySelector(".desc").value = r.desc || "";
+    tr.querySelector(".pack").value = r.pack || "";
+    tr.querySelector(".qty").value = r.qty || "";
+    tr.querySelector(".unit").value = r.unit || "MT";
+    tr.querySelector(".price").value = r.price || "";
+    rowsEl.appendChild(tr);
+  }
+
+  function calc() {
+    var sub = 0;
+    Array.prototype.forEach.call(rowsEl.children, function (tr) {
+      var a = num(tr.querySelector(".qty").value) * num(tr.querySelector(".price").value);
+      tr.querySelector(".amt").textContent = money(a);
+      sub += a;
+    });
+    var total = sub + num($("extra").value);
+    var dep = Math.min(100, Math.max(0, num($("dep").value)));
+    $("sub").textContent = money(sub);
+    $("total").textContent = money(total);
+    $("depPct").textContent = dep;
+    $("depAmt").textContent = money(total * dep / 100);
+    $("balAmt").textContent = money(total * (100 - dep) / 100);
+    $("terms").textContent = dep + "% advance payment with order confirmation, " + (100 - dep) + "% balance before shipment.";
+    var days = Math.max(0, Math.round(num($("days").value)));
+    var until = nice(addDays($("date").value, days));
+    $("valid").textContent = until; $("vUntil").textContent = until; $("vDays").textContent = days;
+    Array.prototype.forEach.call(document.querySelectorAll(".curlbl"), function (s) { s.textContent = $("cur").value; });
+    $("notesWrap").classList.toggle("is-empty", !$("notes").value.trim());
+    $("bankWrap").classList.toggle("is-empty", !$("bank").value.trim());
+    size($("notes")); size($("bank"));
+  }
+  function size(el) { el.style.height = "auto"; el.style.height = (el.scrollHeight + 2) + "px"; }
+
+  function collect() {
+    var o = { f: {}, rows: [] };
+    FIELDS.forEach(function (id) { o.f[id] = $(id).value; });
+    Array.prototype.forEach.call(rowsEl.children, function (tr) {
+      o.rows.push({ desc: tr.querySelector(".desc").value, pack: tr.querySelector(".pack").value, qty: tr.querySelector(".qty").value,
+        unit: tr.querySelector(".unit").value, price: tr.querySelector(".price").value });
+    });
+    return o;
+  }
+  var timer;
+  function save() { clearTimeout(timer); timer = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify(collect())); } catch (e) {} }, 250); }
+  function update() { calc(); save(); }
+
+  function defaults() {
+    return { f: { no: newNumber(), date: today(), days: "3", bCompany: "", bContact: "", bCountry: "", bReach: "", incoterm: "FOB Alexandria",
+      port: "", lead: "To be confirmed", cur: "USD", extra: "", dep: "30",
+      notes: "Prices are in the currency shown. Product specifications and packaging are to be approved by the buyer before production.", bank: "" },
+      rows: [{ desc: "Washing powder – Grade A", pack: "", qty: "25", unit: "MT", price: "550" }] };
+  }
+  function apply(o) {
+    FIELDS.forEach(function (id) { if (o.f && o.f[id] != null) $(id).value = o.f[id]; });
+    rowsEl.innerHTML = "";
+    (o.rows && o.rows.length ? o.rows : [{}]).forEach(addRow);
+    calc();
+  }
+
+  document.addEventListener("input", update);
+  document.addEventListener("change", update);
+  rowsEl.addEventListener("click", function (e) {
+    if (e.target.classList.contains("x")) {
+      var tr = e.target.closest("tr");
+      if (rowsEl.children.length > 1) tr.remove(); else { Array.prototype.forEach.call(tr.querySelectorAll("input"), function (i) { i.value = ""; }); }
+      update();
+    }
+  });
+  $("btnAdd").addEventListener("click", function () { addRow(); update(); });
+  $("btnNew").addEventListener("click", function () {
+    var d = defaults(); d.rows = [{}]; apply(d); update();
+  });
+  $("btnPrint").addEventListener("click", function () { calc(); window.print(); });
+  window.addEventListener("beforeprint", calc);
+
+  var start = null;
+  try { start = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { start = null; }
+  apply(start && start.f ? start : defaults());
+  update();
+})();
+</script>
+</body>
+</html>
